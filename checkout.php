@@ -22,16 +22,13 @@ if (!isset($_SESSION['carrito']) || empty($_SESSION['carrito'])) {
 $total = 0;
 
 foreach ($_SESSION['carrito'] as $id => $cantidad) {
-
     $sql = "SELECT * FROM products WHERE id = $id";
     $resultado = $conn->query($sql);
 
     if ($resultado && $resultado->num_rows > 0) {
-
         $producto = $resultado->fetch_assoc();
         $subtotal = $producto['price'] * $cantidad;
         $total += $subtotal;
-
     } else {
         die("Producto no encontrado ID: $id");
     }
@@ -62,17 +59,17 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
         $order_id = $conn->insert_id;
 
-        /* Insertar productos del pedido */
+        /* Insertar productos del pedido y actualizar stock */
         foreach ($_SESSION['carrito'] as $id => $cantidad) {
 
             $sql_producto = "SELECT * FROM products WHERE id = $id";
             $resultado_producto = $conn->query($sql_producto);
 
             if ($resultado_producto && $resultado_producto->num_rows > 0) {
-
                 $producto = $resultado_producto->fetch_assoc();
                 $precio_unitario = $producto['price'];
 
+                // Insertar item en order_items
                 $sql_item = "INSERT INTO order_items (
                                 order_id,
                                 product_id,
@@ -89,6 +86,14 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     die("Error en order_items: " . $conn->error);
                 }
 
+                // Actualizar stock del producto
+                $sql_update_stock = "UPDATE products 
+                                     SET stock = stock - $cantidad 
+                                     WHERE id = $id AND stock >= $cantidad";
+                if (!$conn->query($sql_update_stock)) {
+                    die("Error al actualizar stock: " . $conn->error);
+                }
+
             } else {
                 die("Producto no encontrado ID: $id");
             }
@@ -101,7 +106,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 <div class='alert alert-success'>
                     Gracias <strong>$nombre</strong>, tu pedido fue registrado correctamente.<br>
                     Dirección de entrega: $direccion<br>
-                    Número de pedido: #$order_id
+                    Número de pedido: #$order_id<br>
+                    El stock de los productos ha sido actualizado.
                 </div>
                 <a href='index.php' class='btn btn-primary'>
                     Volver al inicio
@@ -123,24 +129,18 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     <h4 class="mt-4">Resumen del Pedido</h4>
 
     <ul class="list-group mb-4">
-
         <?php foreach ($_SESSION['carrito'] as $id => $cantidad): ?>
-
             <?php
             $sql = "SELECT * FROM products WHERE id = $id";
             $resultado = $conn->query($sql);
             $producto = $resultado->fetch_assoc();
-
             $subtotal = $producto['price'] * $cantidad;
             ?>
-
             <li class="list-group-item d-flex justify-content-between">
                 <?php echo $producto['name']; ?> (x<?php echo $cantidad; ?>)
                 <span>S/ <?php echo number_format($subtotal, 2); ?></span>
             </li>
-
         <?php endforeach; ?>
-
     </ul>
 
     <h4 class="text-success">
@@ -148,26 +148,19 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     </h4>
 
     <form method="POST" class="mt-4">
-
         <div class="mb-3">
             <label class="form-label">Nombre Completo</label>
-            <input type="text"
-                   name="nombre"
-                   class="form-control"
-                   required>
+            <input type="text" name="nombre" class="form-control" required>
         </div>
 
         <div class="mb-3">
             <label class="form-label">Dirección de Entrega</label>
-            <textarea name="direccion"
-                      class="form-control"
-                      required></textarea>
+            <textarea name="direccion" class="form-control" required></textarea>
         </div>
 
         <button type="submit" class="btn btn-success">
             Confirmar Pedido
         </button>
-
     </form>
 </div>
 

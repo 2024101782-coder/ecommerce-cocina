@@ -1,0 +1,4 @@
+config/conexion.php
+*.log
+vendor/
+node_modules/
